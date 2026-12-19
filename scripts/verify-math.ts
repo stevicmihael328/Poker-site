@@ -1,5 +1,5 @@
 import { evaluateBest, evaluateFive } from '../src/games/poker/evaluate.ts';
-import { computeRake, createCashTable, startHand, applyAction } from '../src/games/poker/engine.ts';
+import { botAction, computeRake, createCashTable, integerRaiseTo, legalActions, startHand, applyAction } from '../src/games/poker/engine.ts';
 import { handValue } from '../src/games/blackjack/engine.ts';
 import { payoutMultiplier, settleRoulette } from '../src/games/roulette/engine.ts';
 import { diceMultiplier, winChance, DICE_HOUSE_EDGE } from '../src/games/dice/engine.ts';
@@ -54,5 +54,30 @@ const actor = table.seats[table.actor];
 assert(!!actor, 'actor assigned');
 table = applyAction(table, { type: 'fold' });
 assert(table.handNumber === 1, 'hand started');
+
+assert(integerRaiseTo(7.2, 4, 100) === 7, 'round 7.2 raise');
+assert(integerRaiseTo(21.6, 4, 100) === 22, 'round 21.6 raise');
+assert(integerRaiseTo(7.2, 8, 100) === 8, 'raise stays at legal min');
+
+let micro = createCashTable(1, 2, 1, 100);
+for (let hand = 0; hand < 50; hand += 1) {
+  micro = startHand(micro);
+  let guard = 0;
+  while (!micro.handOver && guard < 80) {
+    guard += 1;
+    const actorSeat = micro.seats[micro.actor];
+    if (!actorSeat) break;
+    if (actorSeat.isHero) {
+      const heroOptions = legalActions(micro);
+      micro = applyAction(micro, heroOptions.canCheck ? { type: 'check' } : { type: 'call' });
+    } else {
+      const action = botAction(micro);
+      if (action.type === 'raise') {
+        assert(Number.isInteger(action.amount), `bot raise must be whole chips, got ${action.amount}`);
+      }
+      micro = applyAction(micro, action);
+    }
+  }
+}
 
 console.log('verify-math: all checks passed');

@@ -402,7 +402,9 @@ export function applyAction(prev: TableState, action: PokerAction): TableState {
     if (seat.stack === 0) seat.allIn = true;
   } else if (action.type === 'allin' || action.type === 'raise') {
     const target = action.type === 'raise' ? Math.max(action.amount, options.minRaiseTo) : options.maxRaiseTo;
-    const raiseTo = Math.min(options.maxRaiseTo, target);
+    const raiseTo = action.type === 'raise'
+      ? integerRaiseTo(target, options.minRaiseTo, options.maxRaiseTo)
+      : Math.min(options.maxRaiseTo, target);
     const pay = round2(raiseTo - seat.bet);
     if (pay <= 0) return prev;
     const raisedBy = round2(raiseTo - state.currentBet);
@@ -431,6 +433,17 @@ export function applyAction(prev: TableState, action: PokerAction): TableState {
   return state;
 }
 
+/** Snap a raise-to amount to whole chips while staying inside the legal min/max. */
+export function integerRaiseTo(desired: number, minRaiseTo: number, maxRaiseTo: number): number {
+  if (maxRaiseTo <= minRaiseTo) return maxRaiseTo;
+  const capped = Math.min(maxRaiseTo, Math.max(minRaiseTo, desired));
+  if (capped >= maxRaiseTo) return maxRaiseTo;
+  let rounded = Math.round(capped);
+  if (rounded < minRaiseTo) rounded = Math.ceil(minRaiseTo);
+  if (rounded > maxRaiseTo) return maxRaiseTo;
+  return rounded;
+}
+
 export function botAction(state: TableState): PokerAction {
   const seat = state.seats[state.actor];
   const options = legalActions(state);
@@ -442,14 +455,14 @@ export function botAction(state: TableState): PokerAction {
 
   if (options.canCheck) {
     if (strength > 0.55 && roll > 0.45) {
-      const raiseTo = Math.min(options.maxRaiseTo, round2(state.currentBet + Math.max(state.bb, state.pot * 0.6)));
-      return { type: 'raise', amount: Math.max(options.minRaiseTo, raiseTo) };
+      const raiseTo = Math.min(options.maxRaiseTo, state.currentBet + Math.max(state.bb, state.pot * 0.6));
+      return { type: 'raise', amount: integerRaiseTo(raiseTo, options.minRaiseTo, options.maxRaiseTo) };
     }
     return { type: 'check' };
   }
   if (strength < 0.28 && potOdds > 0.2 && roll > 0.12) return { type: 'fold' };
   if (strength > 0.7 && roll > 0.35 && options.maxRaiseTo > options.minRaiseTo) {
-    return { type: 'raise', amount: options.minRaiseTo };
+    return { type: 'raise', amount: integerRaiseTo(options.minRaiseTo, options.minRaiseTo, options.maxRaiseTo) };
   }
   if (strength + 0.15 > potOdds || roll > 0.8) return { type: 'call' };
   return { type: 'fold' };

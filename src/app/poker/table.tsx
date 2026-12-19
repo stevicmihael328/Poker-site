@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { walletAdapter } from '@/adapters/MockWalletAdapter';
 import { PokerArena } from '@/components/PokerArena';
 import { Banner, GoldButton, Muted, Title } from '@/components/ui';
@@ -20,6 +20,8 @@ export default function PokerTableScreen() {
   const [error, setError] = useState('');
   const seated = useRef(false);
   const lastRakeHand = useRef(0);
+  const { width, height } = useWindowDimensions();
+  const tightDesktop = width >= 760 && height <= 860;
 
   useEffect(() => {
     if (seated.current) return;
@@ -73,12 +75,18 @@ export default function PokerTableScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <Title>{config.name}</Title>
+    <ScrollView contentContainerStyle={[styles.page, tightDesktop && styles.pageTight]}>
+      {tightDesktop ? <Text style={styles.titleTight}>{config.name}</Text> : <Title>{config.name}</Title>}
       <Text style={styles.meta}>Playing {currency} · blinds {config.sb}/{config.bb}</Text>
-      <Banner>
-        HUD rake: {formatPct(POKER_RAKE)} pot, no-flop-no-drop, cap {formatAmount(config.rakeCap, currency)}. Collected automatically to Operator Treasury.
-      </Banner>
+      {tightDesktop ? (
+        <Text style={styles.rakeTight}>
+          HUD rake: {formatPct(POKER_RAKE)} pot, no-flop-no-drop, cap {formatAmount(config.rakeCap, currency)}. Collected automatically to Operator Treasury.
+        </Text>
+      ) : (
+        <Banner>
+          HUD rake: {formatPct(POKER_RAKE)} pot, no-flop-no-drop, cap {formatAmount(config.rakeCap, currency)}. Collected automatically to Operator Treasury.
+        </Banner>
+      )}
       <PokerArena
         table={table}
         currency={currency}
@@ -93,5 +101,8 @@ export default function PokerTableScreen() {
 
 const styles = StyleSheet.create({
   page: { padding: 16, gap: 12, paddingBottom: 48 },
+  pageTight: { padding: 10, gap: 6, paddingBottom: 16 },
+  titleTight: { color: colors.cream, fontSize: 20, fontWeight: '700' },
   meta: { color: colors.muted },
+  rakeTight: { color: colors.goldSoft, fontSize: 12, lineHeight: 16 },
 });
